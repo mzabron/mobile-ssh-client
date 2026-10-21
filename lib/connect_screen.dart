@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'terminal_screen.dart';
+import 'ssh_tab.dart';
 
 class ConnectScreen extends StatefulWidget {
   const ConnectScreen({super.key});
@@ -27,20 +27,18 @@ class _ConnectScreenState extends State<ConnectScreen> {
     final host = _host.text.trim();
     final user = _user.text.trim();
     if (host.isEmpty || user.isEmpty) return;
-    Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => TerminalScreen(
-        host: host,
-        port: int.tryParse(_port.text.trim()) ?? 22,
-        username: user,
-        password: _pass.text,
-      ),
+    Navigator.of(context).pop(SshTab(
+      host: host,
+      port: int.tryParse(_port.text.trim()) ?? 22,
+      username: user,
+      password: _pass.text,
     ));
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('SSH Connect')),
+      appBar: AppBar(title: const Text('New connection')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
