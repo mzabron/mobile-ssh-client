@@ -1,24 +1,31 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart';
+import 'package:flutter/foundation.dart';
 import 'package:xterm/xterm.dart';
 
-class SshTab {
-  SshTab({
+enum SshStatus { connecting, connected, closed, error }
+
+class SshConnection {
+  SshConnection({
     required this.host,
     required this.port,
     required this.username,
-    required this.password,
+    this.password,
+    this.privateKey,
+    this.passphrase,
   });
 
   final String host;
   final int port;
   final String username;
-  final String password;
+  final String? password;
+  final String? privateKey;
+  final String? passphrase;
 
   final terminal = Terminal(maxLines: 10000);
+  final status = ValueNotifier(SshStatus.connecting);
   SSHClient? _client;
   SSHSession? _session;
   bool _closed = false;
@@ -28,6 +35,10 @@ class SshTab {
   Future<void> connect() async {
     terminal.write('Connecting to $host:$port...\r\n');
     try {
+      final identities = privateKey == null
+          ? null
+          : SSHKeyPair.fromPem(privateKey!, passphrase);
+
       final socket = await SSHSocket.connect(
         host,
         port,
@@ -40,7 +51,8 @@ class SshTab {
       final client = SSHClient(
         socket,
         username: username,
-        onPasswordRequest: () => password,
+        identities: identities,
+        onPasswordRequest: password == null ? null : () => password,
       );
       _client = client;
 
@@ -55,6 +67,7 @@ class SshTab {
         return;
       }
       _session = session;
+      status.value = SshStatus.connected;
 
       session.stdout
           .cast<List<int>>()
@@ -74,8 +87,12 @@ class SshTab {
 
       await session.done;
       terminal.write('\r\n[session closed]\r\n');
+      status.value = SshStatus.closed;
     } catch (e) {
-      if (!_closed) terminal.write('\r\n[error] $e\r\n');
+      if (!_closed) {
+        terminal.write('\r\n[error] $e\r\n');
+        status.value = SshStatus.error;
+      }
     } finally {
       _client?.close();
     }
