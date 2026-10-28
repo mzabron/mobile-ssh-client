@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:xterm/xterm.dart';
 
@@ -49,7 +50,14 @@ class _TerminalTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Expanded(child: TerminalView(terminal, autofocus: true)),
+        Expanded(
+          child: TerminalView(
+            terminal,
+            autofocus: true,
+            hardwareKeyboardOnly:
+                defaultTargetPlatform == TargetPlatform.windows,
+          ),
+        ),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
