@@ -5,6 +5,8 @@ import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/foundation.dart';
 import 'package:xterm/xterm.dart';
 
+import 'metrics_poller.dart';
+
 enum SshStatus { connecting, connected, closed, error }
 
 class SshConnection {
@@ -26,6 +28,7 @@ class SshConnection {
 
   final terminal = Terminal(maxLines: 10000);
   final status = ValueNotifier(SshStatus.connecting);
+  final metrics = MetricsPoller();
   SSHClient? _client;
   SSHSession? _session;
   bool _closed = false;
@@ -68,6 +71,7 @@ class SshConnection {
       }
       _session = session;
       status.value = SshStatus.connected;
+      metrics.start(client);
 
       session.stdout
           .cast<List<int>>()
@@ -94,12 +98,14 @@ class SshConnection {
         status.value = SshStatus.error;
       }
     } finally {
+      metrics.stop();
       _client?.close();
     }
   }
 
   void close() {
     _closed = true;
+    metrics.stop();
     _session?.close();
     _client?.close();
   }

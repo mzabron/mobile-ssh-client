@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:xterm/xterm.dart';
 
+import 'metrics_tab.dart';
 import 'ssh_connection.dart';
 
 class ServerScreen extends StatelessWidget {
@@ -25,10 +26,7 @@ class ServerScreen extends StatelessWidget {
             physics: const NeverScrollableScrollPhysics(),
             children: [
               _TerminalTab(terminal: connection.terminal),
-              Center(
-                child: Text('Metrics for ${connection.title}\n(coming soon)',
-                    textAlign: TextAlign.center),
-              ),
+              MetricsTab(poller: connection.metrics),
             ],
           ),
         ),
