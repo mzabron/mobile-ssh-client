@@ -10,9 +10,11 @@ class MetricsPoller {
   static const visibleInterval = Duration(seconds: 2);
   static const backgroundInterval = Duration(seconds: 30);
   static const processInterval = Duration(seconds: 10);
+  static const historyWindow = Duration(minutes: 15);
 
   final metrics = ValueNotifier<ServerMetrics?>(null);
   final error = ValueNotifier<String?>(null);
+  final history = ValueNotifier<List<MetricsPoint>>(const []);
 
   SSHClient? _client;
   Timer? _timer;
@@ -26,6 +28,8 @@ class MetricsPoller {
   DateTime? _lastProcesses;
   List<ProcessInfo> _processes = const [];
 
+  ServerOs? get os => _os;
+
   bool get _supported => _os != ServerOs.macos && _os != ServerOs.unknown;
 
   void start(SSHClient client) {
@@ -33,6 +37,7 @@ class MetricsPoller {
     _previous = null;
     _lastProcesses = null;
     _processes = const [];
+    history.value = const [];
     _lifecycle = AppLifecycleListener(onStateChange: (state) {
       final hidden = state == AppLifecycleState.hidden ||
           state == AppLifecycleState.paused ||
@@ -51,6 +56,15 @@ class MetricsPoller {
     _lifecycle = null;
     _collector?.close();
     _collector = null;
+  }
+
+  void _record(ServerMetrics m) {
+    final cutoff = m.updatedAt.subtract(historyWindow);
+    history.value = List.unmodifiable([
+      for (final p in history.value)
+        if (p.time.isAfter(cutoff)) p,
+      MetricsPoint.of(m),
+    ]);
   }
 
   void addViewer() {
@@ -99,7 +113,9 @@ class MetricsPoller {
         _processes = sample.processes!;
         _lastProcesses = now;
       }
-      metrics.value = ServerMetrics.from(sample, _previous, _processes);
+      final current = ServerMetrics.from(sample, _previous, _processes);
+      metrics.value = current;
+      _record(current);
       _previous = sample;
       error.value = null;
     } catch (e) {

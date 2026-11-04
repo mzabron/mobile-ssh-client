@@ -86,14 +86,14 @@ class AlertMonitor {
 
     switch (current) {
       case SshStatus.connected:
-        _emit(AlertKind.connected, AlertSeverity.info, 'Connected to $server');
+        _emit(AlertKind.connected, AlertSeverity.info, 'Connected');
       case SshStatus.closed:
         if (previous == SshStatus.connected) {
           final byUser = closedByUser();
           _emit(
             AlertKind.disconnected,
             byUser ? AlertSeverity.info : AlertSeverity.warning,
-            'Disconnected from $server',
+            'Disconnected',
             byUser ? 'Closed by you.' : 'The server closed the session.',
           );
         }
@@ -102,8 +102,8 @@ class AlertMonitor {
           AlertKind.connectionError,
           AlertSeverity.critical,
           previous == SshStatus.connected
-              ? 'Connection to $server lost'
-              : 'Could not connect to $server',
+              ? 'Connection lost'
+              : 'Could not connect',
           lastError(),
         );
       case SshStatus.connecting:
@@ -117,11 +117,11 @@ class AlertMonitor {
     if (error != null && !_metricsDown) {
       _metricsDown = true;
       _emit(AlertKind.metricsUnavailable, AlertSeverity.warning,
-          'Metrics unavailable on $server', error);
+          'Metrics unavailable', error);
     } else if (error == null && _metricsDown) {
       _metricsDown = false;
       _emit(AlertKind.metricsUnavailable, AlertSeverity.info,
-          'Metrics available again on $server');
+          'Metrics available again');
     }
   }
 
@@ -172,9 +172,8 @@ class AlertMonitor {
         _emit(
           kind,
           spec.severity,
-          '${spec.label} on $server',
-          '$subject at ${spec.format(value)}$duration '
-              '(threshold ${spec.format(threshold)})',
+          '${spec.label} · ${spec.format(value)}',
+          '$subject above ${spec.format(threshold)}$duration',
           time,
         );
       }
@@ -184,8 +183,12 @@ class AlertMonitor {
       c
         ..firing = false
         ..since = null;
-      _emit(kind, AlertSeverity.info, '${spec.recoveredLabel} on $server',
-          '$subject at ${spec.format(value)}', time);
+      _emit(
+          kind,
+          AlertSeverity.info,
+          '${spec.recoveredLabel} · ${spec.format(value)}',
+          '$subject below ${spec.format(threshold)}',
+          time);
     }
   }
 }

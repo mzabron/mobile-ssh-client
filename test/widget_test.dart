@@ -8,25 +8,35 @@ void main() {
       (tester) async {
     await tester.pumpWidget(const App());
     expect(find.text('Servers'), findsWidgets);
+    expect(find.text('No servers yet'), findsOneWidget);
 
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.byTooltip('New server'));
     await tester.pumpAndSettle();
+    expect(find.text('New host'), findsOneWidget);
     expect(find.text('Host'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'Password'), findsOneWidget);
+    expect(find.text('Account password'), findsOneWidget);
     expect(find.text('Private key'), findsNothing);
 
-    await tester.tap(find.text('Key'));
+    final password = find.byType(TextField).last;
+    expect(tester.widget<TextField>(password).obscureText, isTrue);
+    await tester.tap(find.byTooltip('Show'));
+    await tester.pump();
+    expect(tester.widget<TextField>(password).obscureText, isFalse);
+
+    await tester.tap(find.text('SSH key'));
     await tester.pumpAndSettle();
     expect(find.text('Private key'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'Password'), findsNothing);
+    expect(find.text('Passphrase'), findsOneWidget);
+    expect(find.text('Optional'), findsOneWidget);
+    expect(find.text('Account password'), findsNothing);
   });
 
   testWidgets('logs tab is reachable from home', (tester) async {
     await tester.pumpWidget(const App());
-    await tester.tap(find.byIcon(Icons.notifications));
+    await tester.tap(find.byType(Badge).last);
     await tester.pumpAndSettle();
     expect(find.textContaining('No alerts yet'), findsOneWidget);
     expect(find.byTooltip('Clear logs'), findsOneWidget);
-    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.byTooltip('New server'), findsNothing);
   });
 }

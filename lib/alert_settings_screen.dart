@@ -5,6 +5,8 @@ import 'alert_monitor.dart';
 import 'alerts.dart';
 import 'metrics_poller.dart';
 import 'ssh_connection.dart';
+import 'theme.dart';
+import 'ui.dart';
 
 const _sustainOptions = [
   Duration.zero,
@@ -68,7 +70,6 @@ class _AlertSettingsScreenState extends State<AlertSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final settings = _draft;
-    final theme = Theme.of(context);
     return ListenableBuilder(
       listenable: settings,
       builder: (context, _) => PopScope(
@@ -77,61 +78,76 @@ class _AlertSettingsScreenState extends State<AlertSettingsScreen> {
           if (!didPop) _confirmDiscard();
         },
         child: Scaffold(
-          appBar: AppBar(
-            title: Text('Alerts · ${widget.connection.title}'),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.restore),
-                tooltip: 'Reset to defaults',
-                onPressed: settings.reset,
+          body: Column(
+            children: [
+              TopBar(
+                title: 'Alerts',
+                subtitle: Text(widget.connection.title, style: AppText.mono11),
+                actions: [
+                  IconButton(
+                    icon: const Icon(Icons.restore,
+                        size: 20, color: AppColors.textSecondary),
+                    tooltip: 'Reset to defaults',
+                    onPressed: settings.reset,
+                  ),
+                  TextButton(
+                    onPressed: _dirty ? _save : null,
+                    child: const Text('Save'),
+                  ),
+                ],
               ),
-              TextButton(
-                onPressed: _dirty ? _save : null,
-                child: const Text('Save'),
-              ),
+              Expanded(child: _buildList(settings)),
             ],
           ),
-          body: _buildList(theme, settings),
         ),
       ),
     );
   }
 
-  Widget _buildList(ThemeData theme, AlertSettings settings) => ListView(
+  Widget _buildList(AlertSettings settings) => ListView(
+        padding: const EdgeInsets.only(bottom: 34),
         children: [
-          _header(context, 'Connection'),
-          for (final rule in eventRules)
-            SwitchListTile(
-              title: Text(rule.label),
-              subtitle: Text(rule.description),
-              value: settings[rule.kind].enabled,
-              onChanged: (v) => settings.update(rule.kind, enabled: v),
+          _header('Connection'),
+          DecoratedBox(
+            decoration: topBorder,
+            child: Column(
+              children: [
+                for (final rule in eventRules)
+                  SettingRow(
+                    title: rule.label,
+                    caption: rule.description,
+                    value: settings[rule.kind].enabled,
+                    onChanged: (v) => settings.update(rule.kind, enabled: v),
+                  ),
+              ],
             ),
-          _header(context, 'Metrics'),
+          ),
+          _header('Metrics'),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
             child: Text(
               'Checked every ${MetricsPoller.backgroundInterval.inSeconds} s '
               'in the background and every '
               '${MetricsPoller.visibleInterval.inSeconds} s while the '
               'Metrics tab is open. Paused while the app is in the background.',
-              style: theme.textTheme.bodySmall,
+              style: AppText.caption,
             ),
           ),
-          for (final rule in metricRules)
-            _MetricRuleTile(spec: rule, settings: settings),
+          DecoratedBox(
+            decoration: topBorder,
+            child: Column(
+              children: [
+                for (final rule in metricRules)
+                  _MetricRuleTile(spec: rule, settings: settings),
+              ],
+            ),
+          ),
         ],
       );
 
-  Widget _header(BuildContext context, String text) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-        child: Text(
-          text,
-          style: Theme.of(context)
-              .textTheme
-              .titleSmall
-              ?.copyWith(color: Theme.of(context).colorScheme.primary),
-        ),
+  Widget _header(String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 32, 20, 8),
+        child: Text(text, style: AppText.section),
       );
 }
 
@@ -148,20 +164,25 @@ class _MetricRuleTile extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SwitchListTile(
-          title: Text(spec.label),
-          subtitle: Text(spec.description),
+        SettingRow(
+          title: spec.label,
+          caption: spec.description,
           value: config.enabled,
           onChanged: (v) => settings.update(spec.kind, enabled: v),
         ),
         if (config.enabled)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          Container(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+            decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: AppColors.border)),
+            ),
             child: Column(
               children: [
                 Row(
                   children: [
-                    const SizedBox(width: 90, child: Text('Threshold')),
+                    const SizedBox(
+                        width: 80,
+                        child: Text('Threshold', style: AppText.fieldLabel)),
                     Expanded(
                       child: Slider(
                         value: threshold,
@@ -181,28 +202,48 @@ class _MetricRuleTile extends StatelessWidget {
                     ),
                   ],
                 ),
+                const SizedBox(height: 8),
                 Row(
                   children: [
-                    const SizedBox(width: 90, child: Text('Lasting')),
-                    DropdownButton<Duration>(
-                      value: config.sustain,
-                      items: [
-                        for (final d in _sustainOptions)
-                          DropdownMenuItem(
-                            value: d,
-                            child: Text(d == Duration.zero
-                                ? 'Immediately'
-                                : 'at least ${formatSustain(d)}'),
+                    const SizedBox(
+                        width: 80,
+                        child: Text('Lasting', style: AppText.fieldLabel)),
+                    Expanded(
+                      child: Container(
+                        height: 44,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<Duration>(
+                            value: config.sustain,
+                            isExpanded: true,
+                            dropdownColor: AppColors.surfaceRaised,
+                            borderRadius: BorderRadius.circular(10),
+                            style: AppText.body,
+                            iconEnabledColor: AppColors.textSecondary,
+                            items: [
+                              for (final d in _sustainOptions)
+                                DropdownMenuItem(
+                                  value: d,
+                                  child: Text(d == Duration.zero
+                                      ? 'Immediately'
+                                      : 'At least ${formatSustain(d)}'),
+                                ),
+                            ],
+                            onChanged: (d) =>
+                                settings.update(spec.kind, sustain: d),
                           ),
-                      ],
-                      onChanged: (d) => settings.update(spec.kind, sustain: d),
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ],
             ),
           ),
-        const Divider(height: 1),
       ],
     );
   }

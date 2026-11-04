@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'alerts.dart';
+import 'theme.dart';
+import 'ui.dart';
 
 class LogsPage extends StatefulWidget {
   const LogsPage({super.key, required this.log});
@@ -12,48 +16,82 @@ class LogsPage extends StatefulWidget {
 }
 
 class _LogsPageState extends State<LogsPage> {
-  AlertSeverity? _filter;
+  static const _filters = <AlertSeverity?>[
+    null,
+    AlertSeverity.critical,
+    AlertSeverity.warning,
+    AlertSeverity.info,
+  ];
+  static const _labels = ['All', 'Critical', 'Warning', 'Info'];
 
-  static const _labels = {
-    AlertSeverity.critical: 'Critical',
-    AlertSeverity.warning: 'Warning',
-    AlertSeverity.info: 'Info',
-  };
+  int _filter = 0;
+  late final Timer _clock;
+
+  @override
+  void initState() {
+    super.initState();
+    _clock = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _clock.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: widget.log,
       builder: (context, _) {
-        final events = widget.log.events
-            .where((e) => _filter == null || e.severity == _filter)
+        final all = widget.log.events;
+        int count(AlertSeverity? s) =>
+            s == null ? all.length : all.where((e) => e.severity == s).length;
+        final severity = _filters[_filter];
+        final events = all
+            .where((e) => severity == null || e.severity == severity)
             .toList();
+
         return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Row(
-                children: [
-                  _chip('All', null),
-                  for (final s in _labels.keys) _chip(_labels[s]!, s),
-                ],
+            PageHeader(
+              title: 'Logs',
+              trailing: BoxIconButton(
+                icon: const Icon(Icons.delete_outline,
+                    size: 18, color: AppColors.textPrimary),
+                tooltip: 'Clear logs',
+                onPressed: all.isEmpty ? null : widget.log.clear,
               ),
+            ),
+            const SizedBox(height: 20),
+            TextTabs(
+              tabs: [
+                for (var i = 0; i < _filters.length; i++)
+                  TextTab(_labels[i], count: count(_filters[i])),
+              ],
+              selected: _filter,
+              onSelected: (i) => setState(() => _filter = i),
             ),
             Expanded(
               child: events.isEmpty
                   ? Center(
-                      child: Text(
-                        widget.log.events.isEmpty
-                            ? 'No alerts yet.\nEvents from connected servers will show up here.'
-                            : 'No ${_labels[_filter]!.toLowerCase()} alerts.',
-                        textAlign: TextAlign.center,
+                      child: Padding(
+                        padding: const EdgeInsets.all(40),
+                        child: Text(
+                          all.isEmpty
+                              ? 'No alerts yet.\nEvents from connected servers will show up here.'
+                              : 'No ${_labels[_filter].toLowerCase()} alerts.',
+                          style: AppText.caption,
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                     )
-                  : ListView.separated(
-                      itemCount: events.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
-                      itemBuilder: (context, i) => _AlertTile(event: events[i]),
+                  : ListView(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      children: _grouped(events),
                     ),
             ),
           ],
@@ -62,52 +100,128 @@ class _LogsPageState extends State<LogsPage> {
     );
   }
 
-  Widget _chip(String label, AlertSeverity? severity) => Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: ChoiceChip(
-          label: Text(label),
-          selected: _filter == severity,
-          onSelected: (_) => setState(() => _filter = severity),
-        ),
-      );
+  List<Widget> _grouped(List<AlertEvent> events) {
+    final now = DateTime.now();
+    final widgets = <Widget>[];
+    DateTime? currentDay;
+    var groupStart = 0;
+    for (var i = 0; i <= events.length; i++) {
+      final day = i < events.length ? _day(events[i].time) : null;
+      if (day != currentDay) {
+        if (currentDay != null) {
+          final group = events.sublist(groupStart, i);
+          widgets
+            ..add(_GroupHeader(
+                label: _dayLabel(currentDay, now), count: group.length))
+            ..add(DecoratedBox(
+              decoration: topBorder,
+              child: Column(
+                children: [
+                  for (final e in group) _EventRow(event: e, now: now)
+                ],
+              ),
+            ));
+        }
+        currentDay = day;
+        groupStart = i;
+      }
+    }
+    return widgets;
+  }
+
+  static DateTime _day(DateTime t) => DateTime(t.year, t.month, t.day);
+
+  static String _dayLabel(DateTime day, DateTime now) {
+    final today = _day(now);
+    if (day == today) return 'Today';
+    if (day == today.subtract(const Duration(days: 1))) return 'Yesterday';
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${day.year}-${two(day.month)}-${two(day.day)}';
+  }
 }
 
-class _AlertTile extends StatelessWidget {
-  const _AlertTile({required this.event});
+class _GroupHeader extends StatelessWidget {
+  const _GroupHeader({required this.label, required this.count});
 
-  final AlertEvent event;
+  final String label;
+  final int count;
 
   @override
   Widget build(BuildContext context) {
-    final (icon, color) = switch (event.severity) {
-      AlertSeverity.critical => (Icons.error, Colors.red),
-      AlertSeverity.warning => (Icons.warning_amber, Colors.amber),
-      AlertSeverity.info => (Icons.info_outline, Colors.lightBlue),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: AppText.section)),
+          Text(count == 1 ? '1 event' : '$count events', style: AppText.small),
+        ],
+      ),
+    );
+  }
+}
+
+class _EventRow extends StatelessWidget {
+  const _EventRow({required this.event, required this.now});
+
+  final AlertEvent event;
+  final DateTime now;
+
+  Color get _dot {
+    if (event.kind == AlertKind.connected ||
+        event.kind == AlertKind.disconnected) {
+      return AppColors.idle;
+    }
+    return switch (event.severity) {
+      AlertSeverity.critical => AppColors.crit,
+      AlertSeverity.warning => AppColors.warn,
+      AlertSeverity.info => AppColors.ok,
     };
-    final theme = Theme.of(context);
-    return ListTile(
-      leading: Icon(icon, color: color),
-      title: Text(event.title),
-      subtitle: Column(
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.border)),
+      ),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (event.message != null) Text(event.message!),
-          Text(
-            '${event.server} · ${_time(event.time)}',
-            style: theme.textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
+          SizedBox(height: 18, child: Center(child: StatusDot(_dot))),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(event.title, style: AppText.bodyMedium),
+                const SizedBox(height: 3),
+                Text(event.server, style: AppText.mono12),
+                if (event.message != null) ...[
+                  const SizedBox(height: 3),
+                  Text(event.message!, style: AppText.caption),
+                ],
+              ],
+            ),
           ),
+          const SizedBox(width: 12),
+          Text(_relative(event.time), style: AppText.small),
         ],
       ),
     );
   }
 
-  static String _time(DateTime t) {
-    String two(int v) => v.toString().padLeft(2, '0');
-    final clock = '${two(t.hour)}:${two(t.minute)}:${two(t.second)}';
-    final now = DateTime.now();
-    if (t.year == now.year && t.month == now.month && t.day == now.day) {
-      return clock;
+  String _relative(DateTime t) {
+    final sameDay =
+        t.year == now.year && t.month == now.month && t.day == now.day;
+    if (!sameDay) {
+      String two(int v) => v.toString().padLeft(2, '0');
+      return '${two(t.hour)}:${two(t.minute)}';
     }
-    return '${t.year}-${two(t.month)}-${two(t.day)} $clock';
+    final d = now.difference(t);
+    if (d.inMinutes < 1) return 'now';
+    if (d.inHours < 1) return '${d.inMinutes}m';
+    final minutes = d.inMinutes % 60;
+    return minutes == 0 ? '${d.inHours}h' : '${d.inHours}h ${minutes}m';
   }
 }

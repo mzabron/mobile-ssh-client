@@ -68,27 +68,27 @@ void main() {
   test('connection lifecycle events', () {
     status.value = SshStatus.connected;
     status.value = SshStatus.closed;
-    expect(titles(), ['Connected to root@prod', 'Disconnected from root@prod']);
+    expect(titles(), ['Connected', 'Disconnected']);
     expect(log.events.first.severity, AlertSeverity.warning);
   });
 
   test('connect failure vs lost connection', () {
     lastError = 'Connection refused';
     status.value = SshStatus.error;
-    expect(log.events.single.title, 'Could not connect to root@prod');
+    expect(log.events.single.title, 'Could not connect');
     expect(log.events.single.message, 'Connection refused');
     expect(log.events.single.severity, AlertSeverity.critical);
 
     status.value = SshStatus.connected;
     status.value = SshStatus.error;
-    expect(log.events.first.title, 'Connection to root@prod lost');
+    expect(log.events.first.title, 'Connection lost');
   });
 
   test('user disconnect is logged as info', () {
     status.value = SshStatus.connected;
     byUser = true;
     status.value = SshStatus.closed;
-    expect(log.events.first.title, 'Disconnected from root@prod');
+    expect(log.events.first.title, 'Disconnected');
     expect(log.events.first.message, 'Closed by you.');
     expect(log.events.first.severity, AlertSeverity.info);
     expect(log.unread, 0);
@@ -98,14 +98,15 @@ void main() {
     status.value = SshStatus.connected;
     metrics.value = sample(0, cpu: 95);
     metrics.value = sample(30, cpu: 97);
-    expect(titles(), isNot(contains('High CPU usage on root@prod')));
+    expect(log.events.where((e) => e.kind == AlertKind.highCpu), isEmpty);
 
     metrics.value = sample(60, cpu: 96);
     metrics.value = sample(90, cpu: 99);
     final cpuAlerts =
         log.events.where((e) => e.kind == AlertKind.highCpu).toList();
     expect(cpuAlerts, hasLength(1));
-    expect(cpuAlerts.single.message, 'CPU at 96% for 1 min (threshold 90%)');
+    expect(cpuAlerts.single.title, 'High CPU usage · 96%');
+    expect(cpuAlerts.single.message, 'CPU above 90% for 1 min');
   });
 
   test('a dip below the threshold restarts the sustain timer', () {
@@ -121,10 +122,10 @@ void main() {
     status.value = SshStatus.connected;
     metrics.value = sample(0, cpu: 95);
     metrics.value = sample(2, cpu: 88);
-    expect(titles().last, 'High CPU usage on root@prod');
+    expect(titles().last, 'High CPU usage · 95%');
 
     metrics.value = sample(4, cpu: 80);
-    expect(titles().last, 'CPU usage back to normal on root@prod');
+    expect(titles().last, 'CPU usage back to normal · 80%');
     expect(log.events.first.severity, AlertSeverity.info);
   });
 
@@ -133,7 +134,7 @@ void main() {
     status.value = SshStatus.connected;
     metrics.value = sample(0, cpu: 10);
     metrics.value = sample(2, cpu: 1);
-    expect(titles().last, 'CPU usage back to normal on root@prod');
+    expect(titles().last, 'CPU usage back to normal · 1%');
   });
 
   test('disks are tracked separately and fire immediately by default', () {
@@ -142,7 +143,8 @@ void main() {
     final diskAlerts =
         log.events.where((e) => e.kind == AlertKind.diskFull).toList();
     expect(diskAlerts, hasLength(1));
-    expect(diskAlerts.single.message, '/data at 93% (threshold 90%)');
+    expect(diskAlerts.single.title, 'Disk almost full · 93%');
+    expect(diskAlerts.single.message, '/data above 90%');
   });
 
   test('disabled rules stay silent, custom thresholds apply', () {
@@ -151,7 +153,7 @@ void main() {
     status.value = SshStatus.connected;
     metrics.value = sample(0, cpu: 60, memUsed: 0.99);
     expect(log.events.where((e) => e.kind == AlertKind.highMemory), isEmpty);
-    expect(log.events.first.title, 'High CPU usage on root@prod');
+    expect(log.events.first.title, 'High CPU usage · 60%');
   });
 
   test('network rule is off by default', () {
@@ -174,8 +176,8 @@ void main() {
     metricsError.value = 'Failed to read metrics: other';
     metricsError.value = null;
     expect(titles(), [
-      'Metrics unavailable on root@prod',
-      'Metrics available again on root@prod',
+      'Metrics unavailable',
+      'Metrics available again',
     ]);
   });
 

@@ -6,6 +6,8 @@ import 'connect_screen.dart';
 import 'logs_page.dart';
 import 'servers_page.dart';
 import 'ssh_connection.dart';
+import 'theme.dart';
+import 'ui.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -66,51 +68,83 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_page == 0 ? 'Servers' : 'Logs'),
-        actions: [
-          if (_page == 1)
-            IconButton(
-              icon: const Icon(Icons.delete_sweep),
-              tooltip: 'Clear logs',
-              onPressed: _log.clear,
+      body: SafeArea(
+        bottom: false,
+        child: IndexedStack(
+          index: _page,
+          children: [
+            ServersPage(
+              connections: _connections,
+              onAdd: _addServer,
+              onRemove: _removeServer,
             ),
-        ],
+            LogsPage(log: _log),
+          ],
+        ),
       ),
-      body: IndexedStack(
-        index: _page,
-        children: [
-          ServersPage(
-            connections: _connections,
-            onAdd: _addServer,
-            onRemove: _removeServer,
-          ),
-          LogsPage(log: _log),
-        ],
-      ),
-      floatingActionButton: _page == 0
-          ? FloatingActionButton(
-              onPressed: _addServer,
-              tooltip: 'New server',
-              child: const Icon(Icons.add),
-            )
-          : null,
       bottomNavigationBar: ListenableBuilder(
         listenable: _log,
-        builder: (context, _) => NavigationBar(
-          selectedIndex: _page,
-          onDestinationSelected: _selectPage,
-          destinations: [
-            const NavigationDestination(
-                icon: Icon(Icons.dns), label: 'Servers'),
-            NavigationDestination(
-              icon: Badge(
-                isLabelVisible: _log.unread > 0,
-                label: Text('${_log.unread}'),
-                child: const Icon(Icons.notifications),
-              ),
-              label: 'Logs',
+        builder: (context, _) => _TabBar(
+          selected: _page,
+          unread: _log.unread,
+          onSelected: _selectPage,
+        ),
+      ),
+    );
+  }
+}
+
+class _TabBar extends StatelessWidget {
+  const _TabBar({
+    required this.selected,
+    required this.unread,
+    required this.onSelected,
+  });
+
+  final int selected;
+  final int unread;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.bg,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 10, bottom: 8),
+          child: Row(
+            children: [
+              _item(0, 'servers', 'Servers'),
+              _item(1, 'logs', 'Logs', badge: unread),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _item(int index, String icon, String label, {int badge = 0}) {
+    final color =
+        index == selected ? AppColors.textPrimary : AppColors.textSecondary;
+    return Expanded(
+      child: InkWell(
+        onTap: () => onSelected(index),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Badge(
+              isLabelVisible: badge > 0,
+              label: Text('$badge'),
+              backgroundColor: AppColors.crit,
+              textColor: AppColors.textPrimary,
+              child: AppIcon(icon, size: 22, color: color),
             ),
+            const SizedBox(height: 4),
+            Text(label, style: AppText.navLabel.copyWith(color: color)),
           ],
         ),
       ),

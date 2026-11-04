@@ -203,3 +203,27 @@ class ServerMetrics {
     );
   }
 }
+
+class MetricsPoint {
+  const MetricsPoint({
+    required this.time,
+    required this.cpu,
+    required this.mem,
+    required this.rx,
+    required this.tx,
+  });
+
+  factory MetricsPoint.of(ServerMetrics m) => MetricsPoint(
+        time: m.updatedAt,
+        cpu: m.cpuPercent,
+        mem: m.memTotalKb == 0 ? null : m.memFraction * 100,
+        rx: m.rxPerSec,
+        tx: m.txPerSec,
+      );
+
+  final DateTime time;
+  final double? cpu;
+  final double? mem;
+  final double? rx;
+  final double? tx;
+}
