@@ -27,7 +27,7 @@ class ServerScreen extends StatelessWidget {
             physics: const NeverScrollableScrollPhysics(),
             children: [
               _TerminalTab(terminal: connection.terminal),
-              MetricsTab(poller: connection.metrics),
+              MetricsTab(poller: connection.metrics, status: connection.status),
             ],
           ),
         ),

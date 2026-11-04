@@ -5,6 +5,7 @@ import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/foundation.dart';
 import 'package:xterm/xterm.dart';
 
+import 'alerts.dart';
 import 'metrics_poller.dart';
 
 enum SshStatus { connecting, connected, closed, error }
@@ -29,14 +30,30 @@ class SshConnection {
   final terminal = Terminal(maxLines: 10000);
   final status = ValueNotifier(SshStatus.connecting);
   final metrics = MetricsPoller();
+  final alertSettings = AlertSettings();
+  String? lastError;
   SSHClient? _client;
   SSHSession? _session;
-  bool _closed = false;
+  int _generation = 0;
+  bool _running = false;
+  bool closedByUser = false;
 
   String get title => '$username@$host';
 
+  bool get isActive =>
+      status.value == SshStatus.connecting ||
+      status.value == SshStatus.connected;
+
   Future<void> connect() async {
+    if (_running) return;
+    _running = true;
+    final gen = ++_generation;
+    bool current() => gen == _generation;
+    closedByUser = false;
+    lastError = null;
+    status.value = SshStatus.connecting;
     terminal.write('Connecting to $host:$port...\r\n');
+    SSHClient? client;
     try {
       final identities = privateKey == null
           ? null
@@ -47,11 +64,11 @@ class SshConnection {
         port,
         timeout: const Duration(seconds: 10),
       );
-      if (_closed) {
+      if (!current()) {
         socket.destroy();
         return;
       }
-      final client = SSHClient(
+      client = SSHClient(
         socket,
         username: username,
         identities: identities,
@@ -65,7 +82,7 @@ class SshConnection {
           height: terminal.viewHeight,
         ),
       );
-      if (_closed) {
+      if (!current()) {
         session.close();
         return;
       }
@@ -90,23 +107,42 @@ class SshConnection {
       };
 
       await session.done;
-      terminal.write('\r\n[session closed]\r\n');
-      status.value = SshStatus.closed;
+      if (current()) {
+        terminal.write('\r\n[session closed]\r\n');
+        status.value = SshStatus.closed;
+      }
     } catch (e) {
-      if (!_closed) {
+      if (current()) {
+        lastError = e.toString();
         terminal.write('\r\n[error] $e\r\n');
         status.value = SshStatus.error;
       }
     } finally {
-      metrics.stop();
-      _client?.close();
+      client?.close();
+      if (current()) {
+        _running = false;
+        _release();
+      }
     }
   }
 
-  void close() {
-    _closed = true;
-    metrics.stop();
+  void disconnect() {
+    if (!isActive) return;
+    _generation++;
+    _running = false;
+    closedByUser = true;
     _session?.close();
     _client?.close();
+    _release();
+    terminal.write('\r\n[disconnected]\r\n');
+    status.value = SshStatus.closed;
+  }
+
+  void _release() {
+    metrics.stop();
+    _session = null;
+    _client = null;
+    terminal.onOutput = null;
+    terminal.onResize = null;
   }
 }

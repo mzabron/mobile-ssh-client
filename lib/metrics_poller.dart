@@ -30,6 +30,9 @@ class MetricsPoller {
 
   void start(SSHClient client) {
     _client = client;
+    _previous = null;
+    _lastProcesses = null;
+    _processes = const [];
     _lifecycle = AppLifecycleListener(onStateChange: (state) {
       final hidden = state == AppLifecycleState.hidden ||
           state == AppLifecycleState.paused ||

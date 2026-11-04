@@ -1,12 +1,15 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'metrics_poller.dart';
 import 'server_metrics.dart';
+import 'ssh_connection.dart';
 
 class MetricsTab extends StatefulWidget {
-  const MetricsTab({super.key, required this.poller});
+  const MetricsTab({super.key, required this.poller, required this.status});
 
   final MetricsPoller poller;
+  final ValueListenable<SshStatus> status;
 
   @override
   State<MetricsTab> createState() => _MetricsTabState();
@@ -29,10 +32,16 @@ class _MetricsTabState extends State<MetricsTab> {
   Widget build(BuildContext context) {
     final poller = widget.poller;
     return ListenableBuilder(
-      listenable: Listenable.merge([poller.metrics, poller.error]),
+      listenable:
+          Listenable.merge([poller.metrics, poller.error, widget.status]),
       builder: (context, _) {
         final m = poller.metrics.value;
-        final error = poller.error.value;
+        final connected = widget.status.value == SshStatus.connected;
+        final error = connected
+            ? poller.error.value
+            : (m == null
+                ? 'Not connected.'
+                : 'Not connected — showing the last values.');
         if (m == null) {
           return Center(
             child: error != null
@@ -118,7 +127,7 @@ class _MetricsView extends StatelessWidget {
                 'Network',
                 m.rxPerSec == null
                     ? 'Measuring...'
-                    : '↓ ${_bytes(m.rxPerSec!.round())}/s   ↑ ${_bytes(m.txPerSec!.round())}/s',
+                    : 'â ${_bytes(m.rxPerSec!.round())}/s   â ${_bytes(m.txPerSec!.round())}/s',
               ),
             ],
           ),

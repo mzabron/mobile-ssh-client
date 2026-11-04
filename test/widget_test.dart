@@ -25,7 +25,8 @@ void main() {
     await tester.pumpWidget(const App());
     await tester.tap(find.byIcon(Icons.notifications));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Alerts and notifications'), findsOneWidget);
+    expect(find.textContaining('No alerts yet'), findsOneWidget);
+    expect(find.byTooltip('Clear logs'), findsOneWidget);
     expect(find.byType(FloatingActionButton), findsNothing);
   });
 }
