@@ -1,93 +1,53 @@
 import 'package:flutter/material.dart';
 
-import 'alert_monitor.dart';
-import 'alerts.dart';
+import 'app_state.dart';
 import 'connect_screen.dart';
 import 'logs_page.dart';
 import 'servers_page.dart';
+import 'settings_page.dart';
 import 'ssh_connection.dart';
 import 'theme.dart';
 import 'ui.dart';
 
-class HomeScreen extends StatefulWidget {
+class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
-  @override
-  State<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends State<HomeScreen> {
-  final _connections = <SshConnection>[];
-  final _monitors = <SshConnection, AlertMonitor>{};
-  final _log = AlertLog();
-  int _page = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _log.addListener(_markReadIfVisible);
-  }
-
-  @override
-  void dispose() {
-    for (final m in _monitors.values) {
-      m.dispose();
-    }
-    for (final c in _connections) {
-      c.disconnect();
-    }
-    _log.dispose();
-    super.dispose();
-  }
-
-  void _markReadIfVisible() {
-    if (_page == 1) _log.markAllRead();
-  }
-
-  Future<void> _addServer() async {
+  Future<void> _addServer(BuildContext context) async {
+    final state = AppScope.read(context);
     final conn = await Navigator.of(context).push<SshConnection>(
       MaterialPageRoute(builder: (_) => const ConnectScreen()),
     );
-    if (conn == null || !mounted) return;
-    _monitors[conn] = AlertMonitor.forConnection(conn, _log);
-    setState(() => _connections.add(conn));
-    conn.connect();
-  }
-
-  void _removeServer(SshConnection conn) {
-    conn.disconnect();
-    _monitors.remove(conn)?.dispose();
-    setState(() => _connections.remove(conn));
-  }
-
-  void _selectPage(int i) {
-    setState(() => _page = i);
-    _markReadIfVisible();
+    if (conn != null) state.addConnection(conn);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: IndexedStack(
-          index: _page,
-          children: [
-            ServersPage(
-              connections: _connections,
-              onAdd: _addServer,
-              onRemove: _removeServer,
-            ),
-            LogsPage(log: _log),
-          ],
+    final state = AppScope.of(context);
+    return ValueListenableBuilder(
+      valueListenable: state.homePage,
+      builder: (context, page, _) => Scaffold(
+        body: SafeArea(
+          bottom: false,
+          child: IndexedStack(
+            index: page.index,
+            children: [
+              ServersPage(
+                connections: state.connections,
+                onAdd: () => _addServer(context),
+                onRemove: state.removeConnection,
+              ),
+              LogsPage(log: state.log),
+              const SettingsPage(),
+            ],
+          ),
         ),
-      ),
-      bottomNavigationBar: ListenableBuilder(
-        listenable: _log,
-        builder: (context, _) => _TabBar(
-          selected: _page,
-          unread: _log.unread,
-          onSelected: _selectPage,
+        bottomNavigationBar: ListenableBuilder(
+          listenable: state.log,
+          builder: (context, _) => _TabBar(
+            selected: page,
+            unread: state.log.unread,
+            onSelected: (p) => state.homePage.value = p,
+          ),
         ),
       ),
     );
@@ -101,9 +61,9 @@ class _TabBar extends StatelessWidget {
     required this.onSelected,
   });
 
-  final int selected;
+  final HomePage selected;
   final int unread;
-  final ValueChanged<int> onSelected;
+  final ValueChanged<HomePage> onSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -118,8 +78,13 @@ class _TabBar extends StatelessWidget {
           padding: const EdgeInsets.only(top: 10, bottom: 8),
           child: Row(
             children: [
-              _item(0, 'servers', 'Servers'),
-              _item(1, 'logs', 'Logs', badge: unread),
+              _item(HomePage.servers, 'Servers',
+                  (c) => AppIcon('servers', size: 22, color: c)),
+              _item(HomePage.logs, 'Logs',
+                  (c) => AppIcon('logs', size: 22, color: c),
+                  badge: unread),
+              _item(HomePage.settings, 'Settings',
+                  (c) => Icon(Icons.settings_outlined, size: 22, color: c)),
             ],
           ),
         ),
@@ -127,12 +92,13 @@ class _TabBar extends StatelessWidget {
     );
   }
 
-  Widget _item(int index, String icon, String label, {int badge = 0}) {
+  Widget _item(HomePage page, String label, Widget Function(Color) icon,
+      {int badge = 0}) {
     final color =
-        index == selected ? AppColors.textPrimary : AppColors.textSecondary;
+        page == selected ? AppColors.textPrimary : AppColors.textSecondary;
     return Expanded(
       child: InkWell(
-        onTap: () => onSelected(index),
+        onTap: () => onSelected(page),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -141,7 +107,7 @@ class _TabBar extends StatelessWidget {
               label: Text('$badge'),
               backgroundColor: AppColors.crit,
               textColor: AppColors.textPrimary,
-              child: AppIcon(icon, size: 22, color: color),
+              child: icon(color),
             ),
             const SizedBox(height: 4),
             Text(label, style: AppText.navLabel.copyWith(color: color)),

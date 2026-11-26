@@ -33,7 +33,7 @@ void main() {
 
   testWidgets('logs tab is reachable from home', (tester) async {
     await tester.pumpWidget(const App());
-    await tester.tap(find.byType(Badge).last);
+    await tester.tap(find.text('Logs'));
     await tester.pumpAndSettle();
     expect(find.textContaining('No alerts yet'), findsOneWidget);
     expect(find.byTooltip('Clear logs'), findsOneWidget);

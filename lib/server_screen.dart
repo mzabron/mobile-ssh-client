@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:xterm/xterm.dart';
 
+import 'ai/agent_sheet.dart';
 import 'alert_settings_screen.dart';
 import 'metrics_tab.dart';
 import 'ssh_connection.dart';
@@ -9,14 +10,17 @@ import 'theme.dart';
 import 'ui.dart';
 
 class ServerScreen extends StatelessWidget {
-  const ServerScreen({super.key, required this.connection});
+  const ServerScreen(
+      {super.key, required this.connection, this.initialTab = 0});
 
   final SshConnection connection;
+  final int initialTab;
 
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 2,
+      initialIndex: initialTab,
       child: Scaffold(
         body: Column(
           children: [
@@ -81,6 +85,7 @@ class _HostHeader extends StatelessWidget {
                 ],
               ),
               actions: [
+                const AgentButton(compact: true),
                 MoreMenuButton(
                   tooltip: 'Server actions',
                   items: [

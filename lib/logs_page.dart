@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'ai/agent_sheet.dart';
 import 'alerts.dart';
 import 'theme.dart';
 import 'ui.dart';
@@ -59,11 +60,18 @@ class _LogsPageState extends State<LogsPage> {
           children: [
             PageHeader(
               title: 'Logs',
-              trailing: BoxIconButton(
-                icon: const Icon(Icons.delete_outline,
-                    size: 18, color: AppColors.textPrimary),
-                tooltip: 'Clear logs',
-                onPressed: all.isEmpty ? null : widget.log.clear,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const AgentButton(),
+                  const SizedBox(width: 8),
+                  BoxIconButton(
+                    icon: const Icon(Icons.delete_outline,
+                        size: 18, color: AppColors.textPrimary),
+                    tooltip: 'Clear logs',
+                    onPressed: all.isEmpty ? null : widget.log.clear,
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 20),

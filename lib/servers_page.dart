@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'ai/agent_sheet.dart';
 import 'alert_settings_screen.dart';
 import 'alerts.dart';
 import 'server_metrics.dart';
@@ -27,10 +28,17 @@ class ServersPage extends StatelessWidget {
       children: [
         PageHeader(
           title: 'Servers',
-          trailing: BoxIconButton(
-            icon: const AppIcon('plus', size: 18),
-            tooltip: 'New server',
-            onPressed: onAdd,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const AgentButton(),
+              const SizedBox(width: 8),
+              BoxIconButton(
+                icon: const AppIcon('plus', size: 18),
+                tooltip: 'New server',
+                onPressed: onAdd,
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 24),
