@@ -14,7 +14,7 @@ extension CommandModeLabel on CommandMode {
       };
 }
 
-enum ApiProtocol { openAiCompatible, anthropic }
+enum ApiProtocol { openAiCompatible, anthropic, ollama }
 
 enum AiProvider {
   gemini(
@@ -36,6 +36,7 @@ enum AiProvider {
     baseUrl: '',
     keyRequired: false,
     customUrl: true,
+    protocol: ApiProtocol.ollama,
   ),
   custom(
     label: 'Custom (OpenAI-compatible)',

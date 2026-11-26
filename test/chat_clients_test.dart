@@ -76,6 +76,24 @@ void main() {
       expect(sent.headers.containsKey('Authorization'), isFalse);
     });
 
+    test('accepts a pasted Bearer token without duplicating the scheme',
+        () async {
+      late http.Request sent;
+      final client = OpenAiCompatibleClient(
+        apiKey: 'Bearer local-secret',
+        model: 'qwen2.5',
+        baseUrl: 'http://192.168.1.10:1234/v1/',
+        httpClient: MockClient((r) async {
+          sent = r;
+          return json({'data': []});
+        }),
+      );
+
+      await client.listModels();
+
+      expect(sent.headers['Authorization'], 'Bearer local-secret');
+    });
+
     test('errors become readable messages', () async {
       Future<AiException> error(int status, Object body) async {
         final client = OpenAiCompatibleClient(
@@ -106,6 +124,74 @@ void main() {
           }))
               .message,
           contains('API key'));
+    });
+  });
+
+  group('Ollama client', () {
+    test('uses the native chat API, Bearer auth and tool calling', () async {
+      late http.Request sent;
+      final client = OllamaClient(
+        apiKey: 'Bearer local-secret',
+        model: 'qwen2.5-coder:1.5b',
+        baseUrl: 'http://192.168.1.10:11434/api/chat',
+        httpClient: MockClient((request) async {
+          sent = request;
+          return json({
+            'message': {
+              'role': 'assistant',
+              'content': '',
+              'tool_calls': [
+                {
+                  'function': {
+                    'name': 'run_command',
+                    'arguments': {'server': 'prod', 'command': 'ls'},
+                  },
+                },
+              ],
+            },
+          });
+        }),
+      );
+
+      final reply = await client.complete([
+        {'role': 'user', 'content': 'List files.'},
+      ], tools);
+
+      expect(sent.url.toString(), 'http://192.168.1.10:11434/api/chat');
+      expect(sent.headers['Authorization'], 'Bearer local-secret');
+      final body = jsonDecode(sent.body) as Map;
+      expect(body['model'], 'qwen2.5-coder:1.5b');
+      expect(body['stream'], isFalse);
+      expect(body['options'], {
+        'temperature': 0.0,
+        'num_ctx': 1024,
+        'num_predict': 80,
+      });
+      expect(body['tools'], tools);
+      expect(reply['tool_calls'].single['function']['arguments'], {
+        'server': 'prod',
+        'command': 'ls',
+      });
+    });
+
+    test('lists models from the native tags endpoint', () async {
+      late http.Request sent;
+      final client = OllamaClient(
+        apiKey: '',
+        model: 'qwen2.5-coder:1.5b',
+        baseUrl: 'http://192.168.1.10:11434',
+        httpClient: MockClient((request) async {
+          sent = request;
+          return json({
+            'models': [
+              {'name': 'qwen2.5-coder:1.5b'},
+            ],
+          });
+        }),
+      );
+
+      expect(await client.listModels(), ['qwen2.5-coder:1.5b']);
+      expect(sent.url.toString(), 'http://192.168.1.10:11434/api/tags');
     });
   });
 
@@ -247,6 +333,8 @@ void main() {
       expect(createChatModel(ai), isA<OpenAiCompatibleClient>());
       await ai.setProvider(AiProvider.anthropic);
       expect(createChatModel(ai), isA<AnthropicClient>());
+      await ai.setProvider(AiProvider.ollama);
+      expect(createChatModel(ai), isA<OllamaClient>());
     });
 
     test('default model picking', () {

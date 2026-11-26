@@ -38,6 +38,12 @@ ChatModel createChatModel(AiSettings s, {http.Client? httpClient}) =>
           baseUrl: s.baseUrl,
           httpClient: httpClient,
         ),
+      ApiProtocol.ollama => OllamaClient(
+          apiKey: s.apiKey,
+          model: s.model,
+          baseUrl: s.baseUrl,
+          httpClient: httpClient,
+        ),
     };
 
 const _privatePrefix = '_';
@@ -130,10 +136,7 @@ class OpenAiCompatibleClient extends _HttpChatModel {
   });
 
   @override
-  Map<String, String> get headers => {
-        'Content-Type': 'application/json',
-        if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
-      };
+  Map<String, String> get headers => _bearerHeaders(apiKey);
 
   @override
   Future<Map<String, dynamic>> complete(
@@ -173,6 +176,88 @@ class OpenAiCompatibleClient extends _HttpChatModel {
         if (entry is Map && (entry['id'] ?? entry['name']) is String)
           ((entry['id'] ?? entry['name']) as String)
               .replaceFirst('models/', ''),
+    ];
+  }
+}
+
+class OllamaClient extends _HttpChatModel {
+  OllamaClient({
+    required String apiKey,
+    required String model,
+    required String baseUrl,
+    http.Client? httpClient,
+  }) : super(
+          apiKey: apiKey,
+          model: model,
+          baseUrl: _ollamaServerUrl(baseUrl),
+          httpClient: httpClient,
+        );
+
+  @override
+  Map<String, String> get headers => _bearerHeaders(apiKey);
+
+  @override
+  Future<Map<String, dynamic>> complete(
+    List<Map<String, dynamic>> messages,
+    List<Map<String, dynamic>> tools,
+  ) async {
+    final response = await post('api/chat', {
+      'model': model,
+      'stream': false,
+      'options': {
+        'temperature': 0.0,
+        'num_ctx': 1024,
+        'num_predict': 80,
+      },
+      'messages': [
+        for (final message in messages) _toOllamaMessage(message),
+      ],
+      if (tools.isNotEmpty) 'tools': tools,
+    });
+    final message = response['message'];
+    if (message is! Map) {
+      throw const AiException('The model returned an unexpected answer.');
+    }
+
+    final calls = message['tool_calls'];
+    return {
+      'role': message['role'] ?? 'assistant',
+      'content': message['content'] ?? '',
+      if (calls is List)
+        'tool_calls': [
+          for (var i = 0; i < calls.length; i++)
+            if (calls[i] is Map && calls[i]['function'] is Map)
+              {
+                'id': calls[i]['id'] ?? 'ollama_$i',
+                'type': 'function',
+                'function': calls[i]['function'],
+              },
+        ],
+    };
+  }
+
+  Map<String, dynamic> _toOllamaMessage(Map<String, dynamic> message) => {
+        for (final entry in message.entries)
+          if (!entry.key.startsWith(_privatePrefix) &&
+              entry.key != 'tool_call_id')
+            entry.key: entry.key == 'tool_calls' && entry.value is List
+                ? [
+                    for (final call in entry.value as List)
+                      if (call is Map && call['function'] is Map)
+                        {'function': call['function']},
+                  ]
+                : entry.value,
+      };
+
+  @override
+  Future<List<String>> listModels() async {
+    final response = await get('api/tags');
+    final models = response['models'];
+    if (models is! List) return const [];
+    return [
+      for (final entry in models)
+        if (entry is Map && (entry['name'] ?? entry['model']) is String)
+          (entry['name'] ?? entry['model']) as String,
     ];
   }
 }
@@ -352,6 +437,29 @@ class AnthropicClient extends _HttpChatModel {
         if (entry is Map && entry['id'] is String) entry['id'] as String,
     ];
   }
+}
+
+Map<String, String> _bearerHeaders(String apiKey) {
+  final token = apiKey
+      .trim()
+      .replaceFirst(RegExp(r'^Bearer\s+', caseSensitive: false), '')
+      .trim();
+  return {
+    'Content-Type': 'application/json',
+    if (token.isNotEmpty) 'Authorization': 'Bearer $token',
+  };
+}
+
+String _ollamaServerUrl(String baseUrl) {
+  final normalized = baseUrl.endsWith('/') ? baseUrl : '$baseUrl/';
+  final uri = Uri.parse(normalized);
+  final path = uri.pathSegments.where((segment) => segment.isNotEmpty).toList();
+  if (path.length >= 2 &&
+      path[path.length - 2] == 'api' &&
+      path.last == 'chat') {
+    path.removeRange(path.length - 2, path.length);
+  }
+  return uri.replace(pathSegments: path).toString();
 }
 
 String pickDefaultModel(AiProvider provider, List<String> models) {

@@ -40,6 +40,17 @@ void main() {
     expect(find.text('AI restrictions'), findsOneWidget);
   });
 
+  testWidgets('local providers expose the bearer token field', (tester) async {
+    final state = AppState();
+    await state.ai.setProvider(AiProvider.ollama);
+    await tester.pumpWidget(App(state: state));
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Authorization (Bearer token)'), findsOneWidget);
+    expect(find.text('Token or Bearer <token>'), findsOneWidget);
+  });
+
   testWidgets('a write command shows an approval card that can be rejected',
       (tester) async {
     final state = AppState(

@@ -261,7 +261,7 @@ class _SettingsPageState extends State<SettingsPage> {
               style: mono,
               decoration: InputDecoration(
                 hintText: provider == AiProvider.ollama
-                    ? 'http://192.168.1.10:11434/v1'
+                      ? 'http://192.168.1.10:11434 or /api/chat'
                     : 'https://example.com/v1',
                 hintStyle: monoHint,
               ),
@@ -270,7 +270,8 @@ class _SettingsPageState extends State<SettingsPage> {
         ],
         const SizedBox(height: 16),
         LabeledField(
-          label: 'API key',
+          label:
+              provider.customUrl ? 'Authorization (Bearer token)' : 'API key',
           hint: !provider.keyRequired
               ? 'Optional'
               : (ai.hasApiKey ? 'Saved' : 'Not set'),
@@ -282,7 +283,9 @@ class _SettingsPageState extends State<SettingsPage> {
             style: mono,
             onSubmitted: (_) => _save(),
             decoration: InputDecoration(
-              hintText: 'Paste your API key',
+              hintText: provider.customUrl
+                  ? 'Token or Bearer <token>'
+                  : 'Paste your API key',
               hintStyle: monoHint,
               suffixIcon: IconButton(
                 tooltip: _showKey ? 'Hide' : 'Show',
@@ -317,9 +320,12 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ),
         const SizedBox(height: 8),
-        const Text(
-          'API keys are kept in the device\'s secure storage. Each provider '
-          'remembers its own key and model.',
+        Text(
+          provider.customUrl
+              ? 'Bearer tokens are kept in secure storage and sent as an '
+                  'Authorization: Bearer header.'
+              : 'API keys are kept in the device\'s secure storage. Each '
+                  'provider remembers its own key and model.',
           style: AppText.caption,
         ),
         const SizedBox(height: 12),
