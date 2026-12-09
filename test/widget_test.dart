@@ -14,7 +14,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('New host'), findsOneWidget);
     expect(find.text('Host'), findsOneWidget);
-    expect(find.text('Password'), findsNWidgets(2));
+    expect(find.text('Password'), findsNWidgets(3));
     expect(find.text('Private key'), findsNothing);
 
     final password = find.byType(TextField).last;
@@ -29,6 +29,7 @@ void main() {
     expect(find.text('Passphrase'), findsOneWidget);
     expect(find.text('Optional'), findsOneWidget);
     expect(find.text('Password'), findsOneWidget);
+    expect(find.text('Key passphrase'), findsOneWidget);
   });
 
   testWidgets('logs tab is reachable from home', (tester) async {

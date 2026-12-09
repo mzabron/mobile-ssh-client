@@ -48,7 +48,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
     ));
   }
 
-  Widget _secretField(TextEditingController controller,
+  Widget _secretField(TextEditingController controller, String hint,
           {ValueChanged<String>? onSubmitted}) =>
       TextField(
         controller: controller,
@@ -56,6 +56,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
         style: AppText.body,
         onSubmitted: onSubmitted,
         decoration: InputDecoration(
+          hintText: hint,
           suffixIcon: IconButton(
             tooltip: _showSecret ? 'Hide' : 'Show',
             onPressed: () => setState(() => _showSecret = !_showSecret),
@@ -91,9 +92,12 @@ class _ConnectScreenState extends State<ConnectScreen> {
                           style: AppText.mono14,
                           keyboardType: TextInputType.url,
                           autocorrect: false,
-                          decoration: const InputDecoration(
-                            contentPadding: EdgeInsets.symmetric(
+                          decoration: InputDecoration(
+                            contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 12, vertical: 13),
+                            hintText: 'IP or domain',
+                            hintStyle: AppText.mono14
+                                .copyWith(color: AppColors.textSecondary),
                           ),
                         ),
                       ),
@@ -119,6 +123,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                     controller: _user,
                     style: AppText.body,
                     autocorrect: false,
+                    decoration: const InputDecoration(hintText: 'e.g. root'),
                   ),
                 ),
                 const SizedBox(height: 32),
@@ -136,7 +141,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
                 if (_auth == AuthMethod.password)
                   LabeledField(
                     label: 'Password',
-                    child: _secretField(_pass, onSubmitted: (_) => _connect()),
+                    child: _secretField(_pass, 'Password',
+                        onSubmitted: (_) => _connect()),
                   )
                 else ...[
                   LabeledField(
@@ -148,8 +154,10 @@ class _ConnectScreenState extends State<ConnectScreen> {
                       maxLines: 8,
                       style: AppText.mono11.copyWith(
                           color: AppColors.textSecondary, height: 18 / 11),
-                      decoration: const InputDecoration(
-                        contentPadding: EdgeInsets.symmetric(
+                      decoration: InputDecoration(
+                        hintText: 'Paste private key',
+                        hintStyle: AppText.mono11.copyWith(height: 18 / 11),
+                        contentPadding: const EdgeInsets.symmetric(
                             horizontal: 14, vertical: 12),
                       ),
                     ),
@@ -158,7 +166,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                   LabeledField(
                     label: 'Passphrase',
                     hint: 'Optional',
-                    child: _secretField(_passphrase),
+                    child: _secretField(_passphrase, 'Key passphrase'),
                   ),
                 ],
                 const SizedBox(height: 32),
