@@ -4,6 +4,7 @@ import '../app_state.dart';
 import '../theme.dart';
 import '../ui.dart';
 import 'agent.dart';
+import 'markdown_text.dart';
 import 'command_policy.dart';
 import 'speech_input.dart';
 
@@ -379,7 +380,7 @@ class _EntryView extends StatelessWidget {
               child: Text(entry.text, style: AppText.body),
             ),
           ),
-        EntryKind.answer => SelectableText(entry.text, style: AppText.body),
+        EntryKind.answer => MarkdownText(entry.text),
         EntryKind.error => Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
