@@ -16,7 +16,29 @@ extension CommandModeLabel on CommandMode {
 
 enum ApiProtocol { openAiCompatible, anthropic }
 
+class BuiltinAi {
+  const BuiltinAi({required this.url, required this.token});
+
+  static const fromEnvironment = BuiltinAi(
+    url: String.fromEnvironment('BUILTIN_AI_URL'),
+    token: String.fromEnvironment('BUILTIN_AI_TOKEN'),
+  );
+
+  static const none = BuiltinAi(url: '', token: '');
+
+  final String url;
+  final String token;
+
+  bool get available => url.isNotEmpty && token.isNotEmpty;
+}
+
 enum AiProvider {
+  builtin(
+    label: 'Built-in (Gemini)',
+    baseUrl: '',
+    defaultModel: 'gemini-flash-lite-latest',
+    keyRequired: false,
+  ),
   gemini(
     label: 'Google Gemini',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai/',
@@ -62,7 +84,8 @@ enum AiProvider {
 }
 
 class AiSettings extends ChangeNotifier {
-  AiSettings({this.persist = false});
+  AiSettings({this.persist = false, this.builtin = BuiltinAi.fromEnvironment})
+      : _provider = builtin.available ? AiProvider.builtin : AiProvider.gemini;
 
   static const _keyProvider = 'ai.provider';
   static const _keyEnabled = 'ai.commandsEnabled';
@@ -75,8 +98,9 @@ class AiSettings extends ChangeNotifier {
   static String _modeKey(CommandClass c) => 'ai.mode.${c.name}';
 
   final bool persist;
+  final BuiltinAi builtin;
 
-  AiProvider _provider = AiProvider.gemini;
+  AiProvider _provider;
   final _apiKeys = <AiProvider, String>{};
   final _models = <AiProvider, String>{};
   final _urls = <AiProvider, String>{};
@@ -89,10 +113,22 @@ class AiSettings extends ChangeNotifier {
   };
 
   AiProvider get provider => _provider;
-  String get apiKey => _apiKeys[_provider] ?? '';
+
+  AiProvider get defaultProvider =>
+      builtin.available ? AiProvider.builtin : AiProvider.gemini;
+
+  List<AiProvider> get providers => [
+        for (final p in AiProvider.values)
+          if (p != AiProvider.builtin || builtin.available) p,
+      ];
+
+  bool get isBuiltin => _provider == AiProvider.builtin;
+
+  String get apiKey => isBuiltin ? builtin.token : (_apiKeys[_provider] ?? '');
   bool get hasApiKey => apiKey.isNotEmpty;
   String get model => _models[_provider] ?? _provider.defaultModel;
   String get baseUrl {
+    if (isBuiltin) return builtin.url;
     final url = _provider.customUrl ? _urls[_provider] : null;
     return url == null || url.isEmpty ? _provider.baseUrl : url;
   }
@@ -110,9 +146,9 @@ class AiSettings extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       final storedProvider = prefs.getString(_keyProvider);
-      _provider = AiProvider.values.firstWhere(
+      _provider = providers.firstWhere(
         (p) => p.name == storedProvider,
-        orElse: () => AiProvider.gemini,
+        orElse: () => defaultProvider,
       );
       for (final p in AiProvider.values) {
         final model = prefs.getString(_modelKey(p));
@@ -153,7 +189,7 @@ class AiSettings extends ChangeNotifier {
   }
 
   Future<void> setProvider(AiProvider provider) async {
-    if (provider == _provider) return;
+    if (provider == _provider || !providers.contains(provider)) return;
     _provider = provider;
     notifyListeners();
     await _save((p) => p.setString(_keyProvider, provider.name));
@@ -162,6 +198,7 @@ class AiSettings extends ChangeNotifier {
   Future<void> setApiKey(String key) async {
     final value = key.trim();
     final provider = _provider;
+    if (provider == AiProvider.builtin) return;
     if (value.isEmpty) {
       _apiKeys.remove(provider);
     } else {

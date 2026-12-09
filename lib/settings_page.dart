@@ -246,7 +246,7 @@ class _SettingsPageState extends State<SettingsPage> {
           label: 'Provider',
           child: AppDropdown<AiProvider>(
             value: provider,
-            items: {for (final p in AiProvider.values) p: p.label},
+            items: {for (final p in ai.providers) p: p.label},
             onChanged: _changeProvider,
           ),
         ),
@@ -268,34 +268,42 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
         ],
-        const SizedBox(height: 16),
-        LabeledField(
-          label: 'API key',
-          hint: !provider.keyRequired
-              ? 'Optional'
-              : (ai.hasApiKey ? 'Saved' : 'Not set'),
-          child: TextField(
-            controller: _key,
-            obscureText: !_showKey,
-            autocorrect: false,
-            enableSuggestions: false,
-            style: mono,
-            onSubmitted: (_) => _save(),
-            decoration: InputDecoration(
-              hintText: 'Paste your API key',
-              hintStyle: monoHint,
-              suffixIcon: IconButton(
-                tooltip: _showKey ? 'Hide' : 'Show',
-                onPressed: () => setState(() => _showKey = !_showKey),
-                icon: AppIcon('eye',
-                    size: 18,
-                    color: _showKey
-                        ? AppColors.textPrimary
-                        : AppColors.textSecondary),
+        if (ai.isBuiltin) ...[
+          const SizedBox(height: 8),
+          const Text(
+            'No API key needed.',
+            style: AppText.caption,
+          ),
+        ] else ...[
+          const SizedBox(height: 16),
+          LabeledField(
+            label: 'API key',
+            hint: !provider.keyRequired
+                ? 'Optional'
+                : (ai.hasApiKey ? 'Saved' : 'Not set'),
+            child: TextField(
+              controller: _key,
+              obscureText: !_showKey,
+              autocorrect: false,
+              enableSuggestions: false,
+              style: mono,
+              onSubmitted: (_) => _save(),
+              decoration: InputDecoration(
+                hintText: 'Paste your API key',
+                hintStyle: monoHint,
+                suffixIcon: IconButton(
+                  tooltip: _showKey ? 'Hide' : 'Show',
+                  onPressed: () => setState(() => _showKey = !_showKey),
+                  icon: AppIcon('eye',
+                      size: 18,
+                      color: _showKey
+                          ? AppColors.textPrimary
+                          : AppColors.textSecondary),
+                ),
               ),
             ),
           ),
-        ),
+        ],
         const SizedBox(height: 16),
         LabeledField(
           label: 'Model',
@@ -316,12 +324,14 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
         ),
-        const SizedBox(height: 8),
-        const Text(
-          'API keys are kept in the device\'s secure storage. Each provider '
-          'remembers its own key and model.',
-          style: AppText.caption,
-        ),
+        if (!ai.isBuiltin) ...[
+          const SizedBox(height: 8),
+          const Text(
+            'API keys are kept in the device\'s secure storage. Each provider '
+            'remembers its own key and model.',
+            style: AppText.caption,
+          ),
+        ],
         const SizedBox(height: 12),
         PrimaryButton(label: 'Save', onPressed: _save),
         const SizedBox(height: 8),

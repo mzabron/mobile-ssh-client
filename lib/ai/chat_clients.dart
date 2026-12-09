@@ -360,7 +360,7 @@ String pickDefaultModel(AiProvider provider, List<String> models) {
       models.contains(provider.defaultModel)) {
     return provider.defaultModel;
   }
-  if (provider == AiProvider.gemini) {
+  if (provider == AiProvider.gemini || provider == AiProvider.builtin) {
     final candidates = models.where((m) {
       final l = m.toLowerCase();
       return l.contains('flash') &&

@@ -242,6 +242,60 @@ void main() {
       expect(ai.apiKey, 'g-key');
     });
 
+    test('without build config the built-in provider is hidden', () async {
+      final ai = AiSettings(builtin: BuiltinAi.none);
+      expect(ai.provider, AiProvider.gemini);
+      expect(ai.providers, isNot(contains(AiProvider.builtin)));
+      await ai.setProvider(AiProvider.builtin);
+      expect(ai.provider, AiProvider.gemini);
+    });
+
+    test('the built-in provider is the default and needs no key', () async {
+      final ai = AiSettings(
+        builtin:
+            const BuiltinAi(url: 'https://proxy.example/', token: 'app-token'),
+      );
+      expect(ai.provider, AiProvider.builtin);
+      expect(ai.providers.first, AiProvider.builtin);
+      expect(ai.isConfigured, isTrue);
+      expect(ai.baseUrl, 'https://proxy.example/');
+      expect(ai.apiKey, 'app-token');
+      expect(ai.model, 'gemini-flash-lite-latest');
+
+      await ai.setApiKey('ignored');
+      expect(ai.apiKey, 'app-token');
+
+      await ai.setProvider(AiProvider.openai);
+      expect(ai.apiKey, isEmpty);
+      expect(ai.isConfigured, isFalse);
+    });
+
+    test('the built-in provider sends the app token to the proxy', () async {
+      late http.Request sent;
+      final ai = AiSettings(
+        builtin:
+            const BuiltinAi(url: 'https://proxy.example/', token: 'app-token'),
+      );
+      final model = createChatModel(ai, httpClient: MockClient((request) async {
+        sent = request;
+        return http.Response(
+            jsonEncode({
+              'choices': [
+                {
+                  'message': {'role': 'assistant', 'content': 'hi'}
+                }
+              ]
+            }),
+            200);
+      }));
+      await model.complete([
+        {'role': 'user', 'content': 'hello'}
+      ], const []);
+      expect(sent.url.toString(), 'https://proxy.example/chat/completions');
+      expect(sent.headers['Authorization'], 'Bearer app-token');
+      expect(jsonDecode(sent.body)['model'], 'gemini-flash-lite-latest');
+    });
+
     test('the right client is created for each protocol', () async {
       final ai = AiSettings();
       expect(createChatModel(ai), isA<OpenAiCompatibleClient>());

@@ -1,0 +1,4 @@
+{
+  "BUILTIN_AI_URL": "https://<worker-name>.<subdomain>.workers.dev/",
+  "BUILTIN_AI_TOKEN": "<APP_TOKEN set on the Worker>"
+}
